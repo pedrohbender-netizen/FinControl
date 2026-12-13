@@ -143,7 +143,25 @@ function formatCurrency(value) {
   }).format(value);
 }
 
-// Adicionar transação
+// Função auxiliar para rolar até o bloco de transação e focar no primeiro campo
+function focusTransactionStart() {
+  if (!descriptionInput) return;
+
+  const block =
+    descriptionInput.closest('section, .card, .form-container, .transaction-form') ||
+    form;
+
+  block?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'nearest',
+  });
+
+  requestAnimationFrame(() => {
+    descriptionInput.focus({ preventScroll: true });
+  });
+}
+
+// Adicionar ou editar transação
 function handleAddTransaction(e) {
   e.preventDefault();
 
@@ -201,7 +219,12 @@ function handleAddTransaction(e) {
   saveToLocalStorage();
   renderApp();
   form.reset();
-  setDefaultDateSelects(); // Restaura a data de hoje nos selects, se aplicável
+  if (typeof setDefaultDateSelects === 'function') {
+    setDefaultDateSelects(); // Restaura a data de hoje nos selects, se aplicável
+  }
+
+  // Volta para o início do bloco de preenchimento e foca na descrição
+  focusTransactionStart();
 }
 
 // Remover transação individual
