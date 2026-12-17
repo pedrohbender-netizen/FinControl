@@ -178,8 +178,8 @@ function handleAddTransaction(e) {
     return;
   }
 
+  // MODO DE EDIÇÃO: Atualizar a transação existente
   if (editingId !== null) {
-    // MODO DE EDIÇÃO: Atualizar a transação existente
     transactions = transactions.map(t => {
       if (t.id === editingId) {
         return { ...t, description, amount, type, category, day, month, year };
@@ -226,6 +226,62 @@ function handleAddTransaction(e) {
   // Volta para o início do bloco de preenchimento e foca na descrição
   focusTransactionStart();
 }
+
+// Copiar transação para o próximo mês
+function handleDuplicateNextMonth(id) {
+  const original = transactions.find(t => t.id === id);
+  if (!original) return;
+
+  let currentMonth = Number(original.month);
+  let currentYear = Number(original.year);
+
+  // Avança o mês; se passar de 12 (dezembro), vira mês 1 do próximo ano
+  let nextMonth = currentMonth + 1;
+  let nextYear = currentYear;
+
+  if (nextMonth > 12) {
+    nextMonth = 1;
+    nextYear += 1;
+  }
+
+  // Ajusta o dia caso o próximo mês tenha menos dias (ex.: 31/01 -> 28/02 ou 29/02)
+  const maxDaysInNextMonth = new Date(nextYear, nextMonth, 0).getDate();
+  const safeDayNum = Math.min(Number(original.day) || 1, maxDaysInNextMonth);
+
+  // Mantém o mesmo formato que você já usa em day/month/year (ex.: "05" ou "5")
+  const formattedDay =
+    typeof original.day === 'string' && original.day.startsWith('0')
+      ? String(safeDayNum).padStart(2, '0')
+      : String(safeDayNum);
+
+  const formattedMonth =
+    typeof original.month === 'string' && original.month.startsWith('0')
+      ? String(nextMonth).padStart(2, '0')
+      : String(nextMonth);
+
+  const duplicatedTransaction = {
+    id: Date.now(),
+    description: original.description,
+    amount: original.amount,
+    type: original.type,
+    category: original.category,
+    day: formattedDay,
+    month: formattedMonth,
+    year: String(nextYear)
+  };
+
+  transactions.push(duplicatedTransaction);
+  saveToLocalStorage();
+  renderApp();
+
+  if (typeof showToast === 'function') {
+    showToast(
+      `Transação copiada para ${formattedMonth}/${nextYear}!`,
+      'success'
+    );
+  }
+}
+
 
 // Remover transação individual
 function handleDeleteTransaction(id) {
@@ -313,6 +369,24 @@ function renderSummary(dataList) {
   }
 }
 
+// Função auxiliar para converter a data da transação em timestamp de forma segura
+function getTransactionTimestamp(t) {
+  const year = Number(t.year);
+  const month = Number(t.month);
+  const day = Number(t.day);
+
+  if (year && month && day) {
+    return new Date(year, month - 1, day).getTime();
+  }
+
+  if (t.date) {
+    const parsed = new Date(t.date).getTime();
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+
+  return 0;
+}
+
 // Renderizar Tabela do Histórico
 function renderTable(dataList) {
   if (!transactionListEl) return;
@@ -330,8 +404,12 @@ function renderTable(dataList) {
     return;
   }
 
-  // Ordenar por data (da mais recente para a mais antiga)
-  const sorted = [...dataList].sort((a, b) => new Date(b.date) - new Date(a.date));
+  // Ordenar por data (da mais recente para a mais antiga) usando year/month/day
+  const sorted = [...dataList].sort((a, b) => {
+    const diff = getTransactionTimestamp(b) - getTransactionTimestamp(a);
+    if (diff !== 0) return diff;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
 
   sorted.forEach(t => {
     const tr = document.createElement('tr');
@@ -353,6 +431,14 @@ function renderTable(dataList) {
         <button class="btn-edit" onclick="handleEditTransaction(${t.id})" title="Editar">
           ✏️
         </button>
+        <button
+          type="button"
+          class="btn-duplicate-next-month"
+          onclick="handleDuplicateNextMonth(${t.id})"
+          title="Copiar para o próximo mês"
+        >
+          + Próximo mês
+        </button>
         <input type="checkbox" class="transaction-checkbox" data-id="${t.id}" onchange="updateSelectionUI()">
       </td>
     `;
@@ -364,6 +450,7 @@ function renderTable(dataList) {
   if (selectAllCheckbox) selectAllCheckbox.checked = false;
   updateSelectionUI();
 }
+
 
 // Painel de Saúde Financeira
 function renderBudgetHealth(dataList) {
