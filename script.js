@@ -736,3 +736,50 @@ function handleCancelEdit() {
 
   showToast('Edição cancelada.', 'info');
 }
+
+// Exportar backup em JSON (salva o estado exato do localStorage)
+function exportTransactionsBackup() {
+  const dataStr = JSON.stringify(transactions, null, 2);
+  const blob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `flc-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+
+  URL.revokeObjectURL(url);
+}
+
+// Importar backup em JSON
+function importTransactionsBackup(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!Array.isArray(parsed)) {
+        alert('Arquivo de backup inválido. O JSON precisa ser uma lista de transações.');
+        return;
+      }
+
+      transactions = parsed;
+      saveToLocalStorage();
+      // Se você tiver uma função geral que atualiza cards, gráfico e tabela, chame ela aqui:
+      if (typeof updateDashboard === 'function') {
+        updateDashboard();
+      } else {
+        renderTable(transactions);
+      }
+
+      alert(`Backup importado com sucesso! (${transactions.length} transações carregadas)`);
+    } catch (error) {
+      alert('Erro ao ler o arquivo JSON. Verifique se o arquivo é um backup válido.');
+    } finally {
+      event.target.value = ''; // Permite importar o mesmo arquivo novamente se precisar
+    }
+  };
+  reader.readAsText(file);
+}

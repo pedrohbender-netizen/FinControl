@@ -195,6 +195,21 @@
 
     </div>
 
+
+    <button type="button" class="btn-backup" onclick="exportTransactionsBackup()">
+      💾 Exportar Backup (JSON)
+    </button>
+
+    <label class="btn-backup" style="cursor: pointer;">
+      📂 Importar Backup (JSON)
+      <input
+        type="file"
+        accept=".json,application/json"
+        onchange="importTransactionsBackup(event)"
+        style="display: none;"
+      />
+    </label>
+
     <!-- SEÇÃO DE HISTÓRICO E FILTROS -->
     <section class="table-section">
       <div class="section-header">
