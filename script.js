@@ -396,7 +396,7 @@ function renderTable(dataList) {
   if (dataList.length === 0) {
     transactionListEl.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: #9ca3af; padding: 20px;">
+        <td colspan="7" style="text-align: center; color: #9ca3af; padding: 20px;">
           Nenhuma transação encontrada.
         </td>
       </tr>
@@ -419,6 +419,18 @@ function renderTable(dataList) {
     const typeBadgeClass = t.type === 'entrada' ? 'badge-entrada' : 'badge-saida';
     const typeText = t.type === 'entrada' ? 'Entrada' : 'Saída';
 
+    const status = typeof normalizeStatus === 'function'
+      ? normalizeStatus(t.status)
+      : (t.status === 'pendente' || t.status === 'registro' ? t.status : 'pago');
+
+    const statusConfig = {
+      pago: { label: '✅ Pago', className: 'status-pago' },
+      pendente: { label: '⏳ Pendente', className: 'status-pendente' },
+      registro: { label: '📌 Registro', className: 'status-registro' },
+    };
+
+    const { label: statusLabel, className: statusClass } = statusConfig[status];
+
     tr.innerHTML = `
       <td><strong>${escapeHtml(t.description)}</strong></td>
       <td style="color: ${t.type === 'entrada' ? '#22c55e' : '#ef4444'}; font-weight: bold;">
@@ -427,6 +439,16 @@ function renderTable(dataList) {
       <td><span class="${typeBadgeClass}">${typeText}</span></td>
       <td>${escapeHtml(t.category)}</td>
       <td>${formattedDate}</td>
+      <td>
+        <button
+          type="button"
+          class="status-badge ${statusClass}"
+          onclick="toggleTransactionStatus('${t.id}')"
+          title="Alternar status"
+        >
+          ${statusLabel}
+        </button>
+      </td>
       <td style="display: flex; gap: 8px; align-items: center; justify-content: flex-end;">
         <button class="btn-edit" onclick="handleEditTransaction(${t.id})" title="Editar">
           ✏️
@@ -450,6 +472,7 @@ function renderTable(dataList) {
   if (selectAllCheckbox) selectAllCheckbox.checked = false;
   updateSelectionUI();
 }
+
 
 
 // Painel de Saúde Financeira
@@ -782,4 +805,31 @@ function importTransactionsBackup(event) {
     }
   };
   reader.readAsText(file);
+}
+
+function normalizeStatus(status) {
+  if (status === 'pendente') return 'pendente';
+  if (status === 'registro') return 'registro';
+  return 'pago';
+}
+
+function toggleTransactionStatus(id) {
+  const tx = transactions.find((t) => String(t.id) === String(id));
+  if (!tx) return;
+
+  const current = normalizeStatus(tx.status);
+  const nextMap = {
+    pago: 'pendente',
+    pendente: 'registro',
+    registro: 'pago',
+  };
+
+  tx.status = nextMap[current];
+  saveToLocalStorage();
+
+  if (typeof updateDashboard === 'function') {
+    updateDashboard();
+  } else if (typeof renderTable === 'function') {
+    renderTable(transactions);
+  }
 }

@@ -801,3 +801,9 @@ body.light-theme .btn-theme:hover {
   background-color: rgba(148, 163, 184, 0.25);
   border-color: rgba(203, 213, 225, 0.6);
 }
+
+.status-registro {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.35);
+}
