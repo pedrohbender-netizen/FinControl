@@ -4,8 +4,17 @@ const STORAGE_KEY = 'financas_transacoes';
 // Variável para controlar se estamos a editar uma transação
 let editingId = null;
 
+function getTxStatus(tx) {
+  if (!tx || !tx.status) return 'pago';
+  if (tx.status === 'pendente' || tx.status === 'registro') return tx.status;
+  return 'pago';
+}
+
 // Estado da aplicação
-let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+let transactions = (JSON.parse(localStorage.getItem(STORAGE_KEY)) || []).map(tx => ({
+  ...tx,
+  status: getTxStatus(tx),
+}));
 let chartInstance = null;
 
 // Elementos do DOM
@@ -19,6 +28,7 @@ const categoryInput = document.getElementById('category');
 const dayInput = document.getElementById('day');
 const monthInput = document.getElementById('month');
 const yearInput = document.getElementById('year');
+const statusInput = document.getElementById('status');
 
 const totalEntradasEl = document.getElementById('total-entradas');
 const totalSaidasEl = document.getElementById('total-saidas');
@@ -346,12 +356,28 @@ function renderApp() {
 function renderSummary(dataList) {
   let entradas = 0;
   let saidas = 0;
+  let pendentesSaidas = 0;
+  let registrosTotal = 0;
 
   dataList.forEach(t => {
-    if (t.type === 'entrada') {
-      entradas += t.amount;
-    } else {
-      saidas += t.amount;
+    const amount = Number(t.amount) || 0;
+    const status = typeof getTxStatus === 'function'
+      ? getTxStatus(t)
+      : (t.status === 'pendente' || t.status === 'registro' ? t.status : 'pago');
+
+    if (status === 'pago' || status === 'registro') {
+      if (t.type === 'entrada') {
+        entradas += amount;
+      } else {
+        saidas += amount;
+      }
+      if (status === 'registro') {
+        registrosTotal += amount;
+      }
+    } else if (status === 'pendente') {
+      if (t.type === 'saida') {
+        pendentesSaidas += amount;
+      }
     }
   });
 
@@ -367,6 +393,9 @@ function renderSummary(dataList) {
       totalSaldoEl.style.color = '';
     }
   }
+
+  // Opcional: use pendentesSaidas e registrosTotal se quiser exibir em subtítulos/cards extras
+  // console.log({ pendentesSaidas, registrosTotal });
 }
 
 // Função auxiliar para converter a data da transação em timestamp de forma segura
@@ -788,9 +817,16 @@ function importTransactionsBackup(event) {
         return;
       }
 
-      transactions = parsed;
+      const normalized = typeof normalizeTransactions === 'function'
+        ? normalizeTransactions(parsed)
+        : parsed.map(tx => ({
+            ...tx,
+            status: ['pago', 'pendente', 'registro'].includes(tx.status) ? tx.status : 'pago',
+          }));
+
+      transactions = normalized;
       saveToLocalStorage();
-      // Se você tiver uma função geral que atualiza cards, gráfico e tabela, chame ela aqui:
+
       if (typeof updateDashboard === 'function') {
         updateDashboard();
       } else {
@@ -804,6 +840,7 @@ function importTransactionsBackup(event) {
       event.target.value = ''; // Permite importar o mesmo arquivo novamente se precisar
     }
   };
+
   reader.readAsText(file);
 }
 
@@ -829,7 +866,35 @@ function toggleTransactionStatus(id) {
 
   if (typeof updateDashboard === 'function') {
     updateDashboard();
-  } else if (typeof renderTable === 'function') {
-    renderTable(transactions);
+  } else if (typeof renderApp === 'function') {
+    renderApp();
+  } else {
+    if (typeof renderTable === 'function') renderTable(transactions);
+    if (typeof renderSummary === 'function') renderSummary(transactions);
   }
+}
+
+
+function getStatus(tx) {
+  if (!tx || !tx.status) return 'pago';
+  if (tx.status === 'pendente' || tx.status === 'registro') return tx.status;
+  return 'pago';
+}
+
+function countsInCurrentBalance(tx) {
+  return getStatus(tx) === 'pago';
+}
+
+function countsInPendingTotal(tx) {
+  return getStatus(tx) === 'pendente';
+}
+
+function countsInRecordTotal(tx) {
+  return getStatus(tx) === 'registro';
+}
+
+function getTxStatus(tx) {
+  if (!tx || !tx.status) return 'pago';
+  if (tx.status === 'pendente' || tx.status === 'registro') return tx.status;
+  return 'pago';
 }
